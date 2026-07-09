@@ -4,16 +4,15 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.mojang.blaze3d.platform.NativeImage
 import net.fabricmc.api.ClientModInitializer
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents
 import net.fabricmc.loader.api.FabricLoader
 import net.minecraft.client.KeyMapping
 import net.minecraft.client.Minecraft
 import net.minecraft.client.Screenshot
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Button
 import net.minecraft.client.gui.components.EditBox
 import net.minecraft.client.gui.screens.ConnectScreen
@@ -111,17 +110,17 @@ private data class Config(
 
 private fun registerConfigOpeners() {
     ClientCommandRegistrationCallback.EVENT.register { dispatcher, _ ->
-        dispatcher.register(ClientCommandManager.literal("aetherremotecontrol").executes {
+        dispatcher.register(ClientCommands.literal("aetherremotecontrol").executes {
             ConfigScreen.open()
             1
         })
     }
 
-    val key = KeyBindingHelper.registerKeyBinding(
+    val key = KeyMappingHelper.registerKeyMapping(
         KeyMapping(
             "key.aether_remote_control.open_config",
             GLFW.GLFW_KEY_F10,
-            KeyMapping.Category.register(Identifier.fromNamespaceAndPath(AetherRemoteControlMod.MOD_ID, "controls"))
+            KeyMapping.Category(Identifier.fromNamespaceAndPath(AetherRemoteControlMod.MOD_ID, "controls"))
         )
     )
     ClientTickEvents.END_CLIENT_TICK.register { client ->
@@ -161,18 +160,6 @@ private class ConfigScreen(private val config: Config) : Screen(Component.litera
         val buttonWidth = (rowWidth - 20) / 2
         addRenderableWidget(Button.builder(Component.literal("Save & Connect")) { saveAndConnect() }.bounds(x, y + 190, buttonWidth, 20).build())
         addRenderableWidget(Button.builder(Component.literal("Close")) { minecraft.setScreen(null) }.bounds(x + buttonWidth + 20, y + 190, buttonWidth, 20).build())
-    }
-
-    override fun render(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
-        context.fill(0, 0, width, height, 0xE0101010.toInt())
-        val x = (width - rowWidth()) / 2
-        val y = topY()
-        context.drawString(font, "Aether Remote Control", x, y, 0xFFFFFF, true)
-        context.drawString(font, "Discord Bot Token", x, y + 28, 0xFFFFFF, true)
-        context.drawString(font, "Discord Server ID", x, y + 76, 0xFFFFFF, true)
-        context.drawString(font, "Discord Channel ID for ${Minecraft.getInstance().user.name}", x, y + 124, 0xFFFFFF, true)
-        context.drawString(font, "Commands: !aether start|stop|status|connect|disconnect|panic|chat <text>|warp <place>", x, y + 166, 0xD8D8D8, true)
-        super.render(context, mouseX, mouseY, delta)
     }
 
     private fun rowWidth() = (width - 64).coerceIn(160, 620)
@@ -443,7 +430,7 @@ private object MinecraftBridge {
     }
 
     fun feedback(message: String) = Minecraft.getInstance().execute {
-        Minecraft.getInstance().player?.displayClientMessage(Component.literal(message), false)
+        Minecraft.getInstance().player?.sendSystemMessage(Component.literal(message))
     }
 
     fun connect(address: String): String {
@@ -502,7 +489,7 @@ private object MinecraftBridge {
                 val client = Minecraft.getInstance()
                 val connection = client.connection ?: return@execute
                 if (command) connection.sendCommand(text) else connection.sendChat(text)
-                client.player?.displayClientMessage(Component.literal(feedback), false)
+                client.player?.sendSystemMessage(Component.literal(feedback))
             }.onFailure {
                 AetherRemoteControlMod.LOGGER.warn("Remote Minecraft input failed", it)
             }
